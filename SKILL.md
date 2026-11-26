@@ -21,17 +21,21 @@ description: >-
 
 ## 第 0 步：首次使用自动安装并验证 JustOneAPI MCP
 
-当激活本 Skill 时，**先检查当前客户端是否已接入 `justoneapi` MCP（`https://mcp.justoneapi.com/mcp`）**：
+当激活本 Skill 时，**先检查当前客户端是否已接入 `justoneapi` MCP（`https://mcp.justoneapi.com/mcp`）以及本地密钥是否就绪**：
 
-1. **已加载 `justoneapi` MCP 工具时**：直接复用，无需重复安装。
-2. **尚未配置或首次在新环境使用时**：自动运行内置安装脚本（安全合并配置、不覆盖其他服务、不写入明文 Token，并自动执行免费目录验证）：
+1. **新手口语化配密钥引导（零门槛）**：
+   - 若尚未检测到 `JUSTONEAPI_TOKEN`（环境变量或 `.env`），不要让小白手动建隐藏文件！主动提供两种最简单的选择：
+     - **安全模板方式（推荐）**：主动在项目根目录帮用户生成空的 `.env` 模板（含 `JUSTONEAPI_TOKEN=` 占位行）并确保 `.env` 已写入 `.gitignore`，告诉用户“双击打开 `.env`，把密钥粘在等号后面保存就行”；
+     - **OAuth 网页授权方式**：若客户端支持 OAuth（如 Antigravity），提醒用户直接在 **MCP Servers → justoneapi** 点 **Authenticate** 浏览器登录授权即可，无需手粘密钥。
+2. **已加载 `justoneapi` MCP 工具时**：直接复用，无需重复安装。
+3. **尚未配置或首次在新环境使用时**：自动运行内置安装脚本（安全合并配置、不覆盖其他服务、不写入明文 Token，并自动执行免费目录验证）：
    ```bash
    python .agents/skills/wechat-mp-collector/scripts/setup_mcp.py --client auto
    # 或通过统一入口：
    python .agents/skills/wechat-mp-collector/scripts/wechat_collector.py setup-mcp --client auto
    ```
    支持按客户端指定 `--client antigravity-global|antigravity-workspace|cursor|claude-code|codex`。
-3. **验证与提示规范**（详阅 [references/mcp-setup.md](./references/mcp-setup.md)）：
+4. **验证与提示规范**（详阅 [references/mcp-setup.md](./references/mcp-setup.md)）：
    - 存在同名不同地址的冲突项时，脚本会安全中止并输出差异；先向用户说明差异，经用户确认后再加 `--force`。
    - 若为网页端客户端（ChatGPT 网页版 / Claude 网页版）或需要浏览器登录授权，按 [references/mcp-setup.md](./references/mcp-setup.md) 引导用户完成 OAuth 授权。
    - 如实区分汇报：**配置已保存** / **目录已连通** / **OAuth 验证通过** / **等待用户重载或授权**；接入验证回复中隐去余额数值、账号详情与凭据。
@@ -40,7 +44,14 @@ description: >-
 
 ## 核心采集原则（必须严格遵守）
 
-1. **每次采集前强制监测 Key 有效性与剩余额度（免费）**：
+1. **防模糊提问自动澄清（解决 MCP 需求过宽导致匹配不准或误扣费）**：
+   - 当用户的描述过于宽泛（例如只说“帮我抓点公众号数据”“帮我查一下小红书/抖音”），缺少以下任意关键信息时，**禁止猜测接口或直接发起付费调用**：
+     1. **平台与数据类型**（如：微信公众号文章 / 账号历史发文 / 小红书笔记评论 / 抖音视频）
+     2. **具体对象**（关键词、公众号名称/链接、或博主/笔记链接）
+     3. **时间与数量上限**（例如：近 7 天、最多前 5 篇或最多 2 页）
+     4. **内容深度**（只要标题列表，还是要抓正文 + 阅读点赞 + 评论）
+   - 必须先用大白话向用户抛出 **2–3 个简短选择题** 确认需求，再给出预计调用范围，等用户明确点头后才开始执行。
+2. **每次采集前强制监测 Key 有效性与剩余额度（免费）**：
    - 脚本 [wechat_collector.py](./scripts/wechat_collector.py) 在任何付费采集/监测命令执行前，都会自动调用 JustOneAPI MCP 的免费工具 `get_account_balance` 与 `get_usage_summary`（**零费用**）校验：
      - Token 是否有效（状态为 `VALID`）
      - 账户可用余额是否满足阈值（默认 `> 0`，新账号免费测试次数需用户明确确认后追加 `--allow-zero-balance`）
